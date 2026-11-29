@@ -11,6 +11,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import ru.vilen.jmarket.controller.AdController;
 import ru.vilen.jmarket.controller.AuthController;
+import ru.vilen.jmarket.controller.CategoryController;
 import ru.vilen.jmarket.controller.UserController;
 import ru.vilen.jmarket.dto.AdCreateRequest;
 import ru.vilen.jmarket.dto.AdStatusUpdateRequest;
@@ -18,6 +19,7 @@ import ru.vilen.jmarket.dto.LoginRequest;
 import ru.vilen.jmarket.dto.TokenResponse;
 import ru.vilen.jmarket.service.AdService;
 import ru.vilen.jmarket.service.AuthService;
+import ru.vilen.jmarket.service.CategoryService;
 import ru.vilen.jmarket.service.UserService;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -36,6 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest({
         AdController.class,
         AuthController.class,
+        CategoryController.class,
         UserController.class,
 })
 @Import(SecurityConfig.class)
@@ -46,6 +49,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private AdService adService;
+
+    @MockitoBean
+    private CategoryService categoryService;
 
     @MockitoBean
     private AuthService authService;
@@ -76,6 +82,13 @@ class SecurityConfigTest {
     @Test
     void findAllAds_shouldReturnOk_whenUserIsAnonymous() throws Exception {
         mockMvc.perform(get("/api/ads")
+                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void findAllCategories_shouldReturnOk_whenUserIsAnonymous() throws Exception {
+        mockMvc.perform(get("/api/categories")
                 .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
     }
