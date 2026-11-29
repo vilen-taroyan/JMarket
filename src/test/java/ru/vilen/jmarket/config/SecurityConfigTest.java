@@ -5,16 +5,23 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import ru.vilen.jmarket.controller.AdController;
+import ru.vilen.jmarket.controller.AdminAdController;
 import ru.vilen.jmarket.controller.AuthController;
 import ru.vilen.jmarket.controller.CategoryController;
 import ru.vilen.jmarket.controller.UserController;
 import ru.vilen.jmarket.dto.AdCreateRequest;
 import ru.vilen.jmarket.dto.AdStatusUpdateRequest;
+import ru.vilen.jmarket.dto.CategoryRequest;
 import ru.vilen.jmarket.dto.LoginRequest;
 import ru.vilen.jmarket.dto.TokenResponse;
 import ru.vilen.jmarket.service.AdService;
@@ -22,6 +29,7 @@ import ru.vilen.jmarket.service.AuthService;
 import ru.vilen.jmarket.service.CategoryService;
 import ru.vilen.jmarket.service.UserService;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -31,12 +39,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({
         AdController.class,
+        AdminAdController.class,
         AuthController.class,
         CategoryController.class,
         UserController.class,
@@ -44,8 +54,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(SecurityConfig.class)
 class SecurityConfigTest {
 
+    private static final String CATEGORY_JSON = """
+            {
+              "name": "Хобби"
+            }
+            """;
+
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JwtAuthenticationConverter jwtAuthenticationConverter;
 
     @MockitoBean
     private AdService adService;
@@ -210,5 +229,93 @@ class SecurityConfigTest {
                 any(AdStatusUpdateRequest.class),
                 eq("ivan@example.com")
         );
+    }
+
+    @Test
+    void jwtAuthenticationConverter_shouldMapRoleClaimToAuthority() {
+        Jwt jwt = Jwt.withTokenValue("token")
+                .header("alg", "HS256")
+                .subject("admin@example.com")
+                .claim("role", "ADMIN")
+                .build();
+
+        AbstractAuthenticationToken authentication = jwtAuthenticationConverter.convert(jwt);
+
+        assertThat(authentication.getAuthorities())
+                .extracting(GrantedAuthority::getAuthority)
+                .contains("ROLE_ADMIN")
+                .doesNotContain("ROLE_USER");
+    }
+
+    @Test
+    void createCategory_shouldReturnUnauthorized_whenUserIsAnonymous() throws Exception {
+        mockMvc.perform(post("/api/categories")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CATEGORY_JSON))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(categoryService);
+    }
+
+    @Test
+    void createCategory_shouldReturnForbidden_whenUserIsNotAdmin() throws Exception {
+        mockMvc.perform(post("/api/categories")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CATEGORY_JSON))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(categoryService);
+    }
+
+    @Test
+    void createCategory_shouldReturnCreated_whenUserIsAdmin() throws Exception {
+        mockMvc.perform(post("/api/categories")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CATEGORY_JSON))
+                .andExpect(status().isCreated());
+
+        verify(categoryService).create(any(CategoryRequest.class));
+    }
+
+    @Test
+    void updateCategory_shouldReturnForbidden_whenUserIsNotAdmin() throws Exception {
+        mockMvc.perform(put("/api/categories/1")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CATEGORY_JSON))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(categoryService);
+    }
+
+    @Test
+    void updateCategory_shouldReturnOk_whenUserIsAdmin() throws Exception {
+        mockMvc.perform(put("/api/categories/1")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CATEGORY_JSON))
+                .andExpect(status().isOk());
+
+        verify(categoryService).update(eq(1L), any(CategoryRequest.class));
+    }
+
+    @Test
+    void adminDeleteAd_shouldReturnForbidden_whenUserIsNotAdmin() throws Exception {
+        mockMvc.perform(delete("/api/admin/ads/1")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(adService);
+    }
+
+    @Test
+    void adminDeleteAd_shouldReturnNoContent_whenUserIsAdmin() throws Exception {
+        mockMvc.perform(delete("/api/admin/ads/1")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isNoContent());
+
+        verify(adService).deleteByAdmin(1L);
     }
 }

@@ -35,6 +35,10 @@ public class User {
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false, length = 10)
+    private Role role = Role.USER;
+
     @OneToMany(mappedBy = "author")
     private List<Ad> ads;
 }

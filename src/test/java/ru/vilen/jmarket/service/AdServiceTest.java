@@ -509,6 +509,36 @@ class AdServiceTest {
     }
 
     @Test
+    void deleteByAdmin_shouldDeleteAnyAd_whenAdExists() {
+        User author = new User();
+        author.setId(1L);
+        author.setEmail("ivan@example.com");
+
+        Ad ad = new Ad();
+        ad.setId(10L);
+        ad.setAuthor(author);
+
+        when(adRepository.findById(10L))
+                .thenReturn(Optional.of(ad));
+
+        adService.deleteByAdmin(10L);
+
+        verify(adRepository).delete(ad);
+    }
+
+    @Test
+    void deleteByAdmin_shouldThrowAdNotFoundException_whenAdDoesNotExist() {
+        when(adRepository.findById(999L))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> adService.deleteByAdmin(999L))
+                .isInstanceOf(AdNotFoundException.class)
+                .hasMessage("Ad with ID 999 not found");
+
+        verify(adRepository, never()).delete(any(Ad.class));
+    }
+
+    @Test
     void delete_shouldThrowAdNotFoundException_whenAdDoesNotExist() {
         when(adRepository.findById(999L))
                 .thenReturn(Optional.empty());

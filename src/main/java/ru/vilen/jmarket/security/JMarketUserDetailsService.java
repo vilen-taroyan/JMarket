@@ -9,8 +9,6 @@ import org.springframework.stereotype.Service;
 import ru.vilen.jmarket.entity.User;
 import ru.vilen.jmarket.repository.UserRepository;
 
-import java.util.Collections;
-
 @NullMarked
 @Service
 @RequiredArgsConstructor
@@ -26,7 +24,7 @@ public class JMarketUserDetailsService implements UserDetailsService {
         return org.springframework.security.core.userdetails.User
                 .withUsername(user.getEmail())
                 .password(user.getPasswordHash())
-                .authorities(Collections.emptyList())
+                .roles(user.getRole().name())
                 .build();
     }
 }

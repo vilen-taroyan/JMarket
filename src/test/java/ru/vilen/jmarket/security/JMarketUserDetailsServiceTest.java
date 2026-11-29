@@ -5,6 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import ru.vilen.jmarket.entity.User;
@@ -43,7 +44,9 @@ class JMarketUserDetailsServiceTest {
 
         assertThat(result.getUsername()).isEqualTo(email);
         assertThat(result.getPassword()).isEqualTo(passwordHash);
-        assertThat(result.getAuthorities()).isEmpty();
+        assertThat(result.getAuthorities())
+                .extracting(GrantedAuthority::getAuthority)
+                .containsExactly("ROLE_USER");
         verify(userRepository).findByEmail(email);
     }
 

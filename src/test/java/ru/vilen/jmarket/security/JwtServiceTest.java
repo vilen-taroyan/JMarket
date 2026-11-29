@@ -12,6 +12,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.JwtEncodingException;
 import ru.vilen.jmarket.config.JwtProperties;
+import ru.vilen.jmarket.entity.Role;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -50,7 +51,7 @@ class JwtServiceTest {
         when(jwtEncoder.encode(any(JwtEncoderParameters.class))).thenReturn(encodedJwt);
 
         Instant beforeGeneration = Instant.now();
-        String actual = jwtService.generateAccessToken(subject);
+        String actual = jwtService.generateAccessToken(subject, Role.ADMIN);
         Instant afterGeneration = Instant.now();
 
         assertThat(actual).isEqualTo(tokenValue);
@@ -65,6 +66,7 @@ class JwtServiceTest {
                 .isBetween(beforeGeneration, afterGeneration);
         assertThat(claims.getExpiresAt())
                 .isEqualTo(claims.getIssuedAt().plus(ACCESS_TOKEN_TTL));
+        assertThat(claims.<String>getClaim("role")).isEqualTo("ADMIN");
     }
 
     @Test
@@ -75,7 +77,7 @@ class JwtServiceTest {
         when(jwtEncoder.encode(any(JwtEncoderParameters.class)))
                 .thenThrow(exception);
 
-        assertThatThrownBy(() -> jwtService.generateAccessToken(subject))
+        assertThatThrownBy(() -> jwtService.generateAccessToken(subject, Role.USER))
                 .isSameAs(exception);
 
         verify(jwtEncoder).encode(any(JwtEncoderParameters.class));

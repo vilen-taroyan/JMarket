@@ -115,6 +115,14 @@ public class AdService {
     }
 
     @Transactional
+    public void deleteByAdmin(Long id) {
+        Ad ad = adRepository.findById(id)
+                .orElseThrow(() -> new AdNotFoundException(id));
+
+        adRepository.delete(ad);
+    }
+
+    @Transactional
     public AdResponse updateStatus(Long adId, AdStatusUpdateRequest request, String authorEmail) {
         Ad ad = adRepository.findById(adId)
                 .orElseThrow(() -> new AdNotFoundException(adId));

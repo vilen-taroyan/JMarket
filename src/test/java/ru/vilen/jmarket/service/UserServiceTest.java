@@ -9,6 +9,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import ru.vilen.jmarket.dto.UserCreateRequest;
 import ru.vilen.jmarket.dto.UserResponse;
+import ru.vilen.jmarket.entity.Role;
 import ru.vilen.jmarket.entity.User;
 import ru.vilen.jmarket.exception.EmailAlreadyExistsException;
 import ru.vilen.jmarket.repository.UserRepository;
@@ -65,6 +66,7 @@ class UserServiceTest {
         assertThat(actualUserToSave.getName()).isEqualTo(request.name());
         assertThat(actualUserToSave.getEmail()).isEqualTo(request.email());
         assertThat(actualUserToSave.getPasswordHash()).isEqualTo("encoded-password");
+        assertThat(actualUserToSave.getRole()).isEqualTo(Role.USER);
     }
 
     @Test

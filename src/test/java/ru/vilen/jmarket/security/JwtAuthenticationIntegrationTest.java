@@ -7,9 +7,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.MockMvc;
 import ru.vilen.jmarket.TestcontainersConfiguration;
 import ru.vilen.jmarket.repository.CategoryRepository;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -30,6 +33,9 @@ class JwtAuthenticationIntegrationTest {
 
     @Autowired
     private CategoryRepository categoryRepository;
+
+    @Autowired
+    private JwtDecoder jwtDecoder;
 
     @Test
     void registeredUser_shouldCreateAndUpdateAdStatus_withIssuedAccessToken() throws Exception {
@@ -65,6 +71,9 @@ class JwtAuthenticationIntegrationTest {
                 .getContentAsString();
 
         String accessToken = JsonPath.read(loginResponse, "$.accessToken");
+
+        assertThat(jwtDecoder.decode(accessToken).getClaimAsString("role"))
+                .isEqualTo("USER");
 
         Long categoryId = categoryRepository.findByName("Электроника")
                 .orElseThrow()

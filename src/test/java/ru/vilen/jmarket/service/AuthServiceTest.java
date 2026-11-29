@@ -10,9 +10,11 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import ru.vilen.jmarket.config.JwtProperties;
 import ru.vilen.jmarket.dto.LoginRequest;
 import ru.vilen.jmarket.dto.TokenResponse;
+import ru.vilen.jmarket.entity.Role;
 import ru.vilen.jmarket.security.JwtService;
 
 import java.time.Duration;
@@ -49,12 +51,12 @@ class AuthServiceTest {
         Authentication expected = UsernamePasswordAuthenticationToken.authenticated(
                 request.email(),
                 null,
-                List.of()
+                List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))
         );
 
         when(authenticationManager.authenticate(any(Authentication.class)))
                 .thenReturn(expected);
-        when(jwtService.generateAccessToken(request.email()))
+        when(jwtService.generateAccessToken(request.email(), Role.ADMIN))
                 .thenReturn("encoded-access-token");
         when(jwtProperties.accessTokenTtl())
                 .thenReturn(Duration.ofMinutes(15));
@@ -72,7 +74,7 @@ class AuthServiceTest {
         assertThat(authenticationRequest.getPrincipal()).isEqualTo(request.email());
         assertThat(authenticationRequest.getCredentials()).isEqualTo(request.password());
         assertThat(authenticationRequest.isAuthenticated()).isFalse();
-        verify(jwtService).generateAccessToken(request.email());
+        verify(jwtService).generateAccessToken(request.email(), Role.ADMIN);
     }
 
     @Test
